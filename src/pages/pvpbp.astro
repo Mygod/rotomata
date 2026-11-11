@@ -13,7 +13,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     <div class="tool-panel">
       <form class="tool-form">
-        <label for="stats">Pokemon/Base Stats:</label>
+        <label
+          for="stats"
+          class="hint"
+          title="Write stored&gt;battle for a battle-only form, whose level scales from the stored form (218/131/155&gt;116/194/155 for Minior Core&gt;Meteor); Level and CP then show stored→battle. An M prefix for Megas/Primals is accepted and ranks the same."
+        >Pokemon/Base Stats:</label>
         <input type="text" id="stats" list="pokelist" />
         <datalist id="pokelist"></datalist>
 

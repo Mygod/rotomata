@@ -6,6 +6,8 @@ export interface PokedexEntry {
   at: number;
   df: number;
   st: number;
+  /** Judge/PvP stat token when it differs from `at/df/st`: `M…` for Megas, `stored>battle` for battle-only forms. */
+  token?: string;
 }
 
 export interface JudgePickerEntry {
@@ -34,6 +36,9 @@ interface JudgeCatalogNode {
 
 const TEMP_EVOLUTION_NAMES = ["Unset", "Mega", "Mega X", "Mega Y", "Primal", "Mega Z"];
 
+/** Battle-only forms (Aegislash Blade, Minior Meteor) whose level scales from the default stored form. */
+const BATTLE_ONLY_FORM_IDS = new Set([2640, 2707, 2739, 2740, 2741, 2742, 2743, 2744, 3380]);
+
 function getKey(pokemonId: number, formId = 0): string {
   return `${pokemonId}:${formId}`;
 }
@@ -55,7 +60,8 @@ function pushEntry(
   pokemonId: string,
   pokemonName: string,
   statsCarrier: { stats?: MasterfileStats; attack?: number; defense?: number; stamina?: number },
-  name: string | null
+  name: string | null,
+  tokenPrefix = ""
 ): void {
   const statsValue = resolveStats(statsCarrier);
   if (statsValue === null) {
@@ -67,7 +73,8 @@ function pushEntry(
     name: name === null ? pokemonName : `${pokemonName} (${name})`,
     at,
     df,
-    st
+    st,
+    ...(tokenPrefix ? { token: `${tokenPrefix}${statsValue}` } : {})
   });
 }
 
@@ -95,8 +102,15 @@ export function normalizeMasterfile(masterfile: Masterfile): PokedexEntry[] {
   for (const [pokemonId, pokemon] of Object.entries(masterfile.pokemon)) {
     const pokemonName = pokemon.name ?? `Pokemon ${pokemonId}`;
     pushEntry(entries, pokemonId, pokemonName, pokemon, null);
-    for (const form of Object.values(pokemon.forms ?? {})) {
-      pushEntry(entries, pokemonId, pokemonName, form, form.name ?? "undefined");
+    for (const [formId, form] of Object.entries(pokemon.forms ?? {})) {
+      pushEntry(
+        entries,
+        pokemonId,
+        pokemonName,
+        form,
+        form.name ?? "undefined",
+        resolveStoredFormPrefix(pokemon, Number(formId))
+      );
     }
     for (const [tempEvolutionId, tempEvolution] of Object.entries(pokemon.tempEvolutions ?? {})) {
       pushEntry(
@@ -104,7 +118,8 @@ export function normalizeMasterfile(masterfile: Masterfile): PokedexEntry[] {
         pokemonId,
         pokemonName,
         tempEvolution,
-        TEMP_EVOLUTION_NAMES[Number(tempEvolutionId)] ?? "undefined"
+        TEMP_EVOLUTION_NAMES[Number(tempEvolutionId)] ?? "undefined",
+        "M"
       );
     }
   }
@@ -157,6 +172,15 @@ function resolveFormStats(pokemon: MasterfilePokemon, formId: number): string | 
   return resolveStats(form) ?? resolveStats(pokemon);
 }
 
+/** `stored>` prefix for a battle-only form, or "" for any other form. */
+function resolveStoredFormPrefix(pokemon: MasterfilePokemon, formId: number): string {
+  if (!BATTLE_ONLY_FORM_IDS.has(formId)) {
+    return "";
+  }
+  const storedStats = resolveFormStats(pokemon, pokemon.defaultFormId ?? 0);
+  return storedStats === null ? "" : `${storedStats}>`;
+}
+
 function resolveMegaStats(pokemon: MasterfilePokemon, formId: number): string[] {
   const form = formId ? pokemon.forms?.[String(formId)] : undefined;
   const tempEvolutions = form?.tempEvolutions ?? pokemon.tempEvolutions ?? {};
@@ -165,7 +189,7 @@ function resolveMegaStats(pokemon: MasterfilePokemon, formId: number): string[] 
     const stats =
       resolveStats(tempEvolution) ?? resolveStats(pokemon.tempEvolutions?.[tempEvolutionId]);
     if (stats !== null) {
-      result.push(stats);
+      result.push(`M${stats}`);
     }
   }
   return result;
@@ -248,7 +272,7 @@ function buildJudgeNodes(masterfile: Masterfile): JudgeCatalogNode[] {
         pokemonId: numericId,
         formId: numericFormId,
         value: formatPokemonLabel(numericId, getFormLabel(pokemonName, form, isDefaultForm)),
-        stats,
+        stats: `${resolveStoredFormPrefix(pokemon, numericFormId)}${stats}`,
         megaStats: resolveMegaStats(pokemon, numericFormId),
         evolutions: [],
         formChanges: [],
@@ -268,6 +292,16 @@ function buildJudgeNodes(masterfile: Masterfile): JudgeCatalogNode[] {
     for (const formChangeKey of resolveFormChangeTargetKeys(masterfile, pokemon, node.formId)) {
       if (nodeByKey[formChangeKey] && !node.formChanges.includes(formChangeKey)) {
         node.formChanges.push(formChangeKey);
+      }
+    }
+    const storedNode = BATTLE_ONLY_FORM_IDS.has(node.formId)
+      ? nodeByKey[resolveEntryKey(masterfile, node.pokemonId)]
+      : undefined;
+    if (storedNode) {
+      for (const [from, to] of [[node, storedNode], [storedNode, node]]) {
+        if (!from.formChanges.includes(to.key)) {
+          from.formChanges.push(to.key);
+        }
       }
     }
   }

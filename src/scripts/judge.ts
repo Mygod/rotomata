@@ -24,7 +24,7 @@ function populateStatsList(entries: PokedexEntry[]): void {
   for (const poke of entries) {
     const option = document.createElement("option");
     option.innerText = `#${poke.id}: ${poke.name}`;
-    option.value = `${poke.at}/${poke.df}/${poke.st}`;
+    option.value = poke.token ?? `${poke.at}/${poke.df}/${poke.st}`;
     statslist.append(option);
   }
 }
@@ -196,7 +196,8 @@ export function initJudgePage(): void {
       const lvCapMax = Math.max(...lvCapArray);
       let currentLevel: number | undefined;
       let currentStats = statsArray[0];
-      for (const stats of statsArray) {
+      for (const entry of statsArray) {
+        const stats = entry.storedStats ?? entry;
         const level = Number.isNaN(currentCp)
           ? 0
           : findMinLevel(stats, ivAtk, ivDef, ivSta, currentCp, lvCapMax);

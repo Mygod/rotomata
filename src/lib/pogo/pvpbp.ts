@@ -4,10 +4,10 @@ import {
   insertFromSet,
   type RankedIvRow
 } from "./rankedIv";
-import type { BaseStats } from "./parity";
+import type { StatsEntry } from "./parity";
 
 export interface PvpbpInput {
-  stats: BaseStats;
+  stats: StatsEntry;
   statsString: string;
   cpCap: number;
   lvCap: number;

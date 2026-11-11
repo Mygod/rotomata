@@ -1,4 +1,10 @@
-import { calculateCP, calculatePvPStat, strictlyDominates, type BaseStats, type CalculatedStats } from "./parity";
+import {
+  calculateCP,
+  calculateEntryPvPStat,
+  strictlyDominates,
+  type CalculatedStats,
+  type StatsEntry
+} from "./parity";
 
 export interface RankedIvStat extends CalculatedStats {
   a: number;
@@ -33,7 +39,7 @@ export interface RankedIvTable {
 }
 
 export interface RankedIvRowContext {
-  stats: BaseStats;
+  stats: StatsEntry;
   statsString: string;
   cpCap: number;
   lvCap: number;
@@ -47,17 +53,17 @@ export function insertFromSet(values: Set<number>): string[] {
   return Array.from(values).sort().map(String);
 }
 
-function calculateCpWithCap(stats: BaseStats, a: number, d: number, s: number, lv: number, cap: number): string {
-  const result = calculateCP(stats, a, d, s, lv);
+function calculateCpWithCap(stats: StatsEntry, a: number, d: number, s: number, lv: number, cap: number): string {
+  const result = calculateCP(stats.storedStats ?? stats, a, d, s, lv);
   return result > cap ? "" : String(result);
 }
 
-export function buildRankedIvTable(stats: BaseStats, cpCap: number, lvCap: number, ivFloor: number): RankedIvTable {
+export function buildRankedIvTable(stats: StatsEntry, cpCap: number, lvCap: number, ivFloor: number): RankedIvTable {
   const allStats: RankedIvStat[] = [];
   for (let a = ivFloor; a <= 15; a += 1) {
     for (let d = ivFloor; d <= 15; d += 1) {
       for (let s = ivFloor; s <= 15; s += 1) {
-        const currentStat = calculatePvPStat(stats, a, d, s, cpCap, lvCap);
+        const currentStat = calculateEntryPvPStat(stats, a, d, s, cpCap, lvCap);
         if (currentStat === null) {
           continue;
         }
@@ -135,8 +141,8 @@ export function buildRankedIvRow(stat: RankedIvStat, context: RankedIvRowContext
   return {
     detailHref: url.toString(),
     iv: `${stat.a}/${stat.d}/${stat.s}`,
-    level: String(stat.lv),
-    cp: String(stat.cp),
+    level: stat.battleLv === undefined ? String(stat.lv) : `${stat.lv}→${stat.battleLv}`,
+    cp: stat.battleCp === undefined ? String(stat.cp) : `${stat.cp}→${stat.battleCp}`,
     attack: stat.atk.toFixed(2),
     defense: stat.def.toFixed(2),
     hp: String(stat.sta),

@@ -889,7 +889,7 @@ describe("CodePen parity helpers", () => {
     expect(entries).toEqual([
       { id: 3, name: "Venusaur", at: 198, df: 189, st: 190 },
       { id: 3, name: "Venusaur (Clone)", at: 199, df: 188, st: 190 },
-      { id: 3, name: "Venusaur (Mega)", at: 241, df: 246, st: 190 }
+      { id: 3, name: "Venusaur (Mega)", at: 241, df: 246, st: 190, token: "M241/246/190" }
     ]);
   });
 
@@ -1021,8 +1021,8 @@ describe("CodePen parity helpers", () => {
       "116/93/118",
       "158/126/151",
       "223/173/186",
-      "273/213/186",
-      "319/212/186"
+      "M273/213/186",
+      "M319/212/186"
     ]);
     expect(catalog.judgeEntries[3].familyStats).toEqual(["116/93/118"]);
   });

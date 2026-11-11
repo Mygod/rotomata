@@ -4,16 +4,30 @@ export interface BaseStats {
   stamina: number;
 }
 
+/**
+ * Base stats plus how the game scales them in battle. Plain base stats are valid entries.
+ * Text form: `a/d/s` (plain), `Ma/d/s` (Mega/Primal), `stored>battle` (battle-only form).
+ */
+export interface StatsEntry extends BaseStats {
+  /** Mega/Primal: the game lowers the level until the CP fits the cap, so overleveled ones still enter. */
+  mega?: boolean;
+  /** Battle-only form (Minior Meteor, Aegislash Blade): its level is derived from this stored form. */
+  storedStats?: BaseStats;
+}
+
 export interface CalculatedStats {
   atk: number;
   def: number;
   sta: number;
   lv: number;
   cp: number;
+  /** Battle-only forms: the scaled level and CP in battle; `lv` and `cp` stay the stored form's. */
+  battleLv?: number;
+  battleCp?: number;
 }
 
 export interface PvpStatInput {
-  stats: BaseStats;
+  stats: StatsEntry;
   cpCap: number;
   lvCap: number;
   ivFloor: number;
@@ -23,7 +37,7 @@ export interface PvpStatInput {
 }
 
 export interface JudgeInput {
-  statsList: BaseStats[];
+  statsList: StatsEntry[];
   cpCaps: number[];
   lvCaps: number[];
   ivFloor: number;
@@ -63,7 +77,7 @@ interface PvpStatAnalysis {
 }
 
 interface JudgeEntry {
-  stats: BaseStats;
+  stats: StatsEntry;
   mine: RankedStat;
   myRank: number | string;
   maxRank: number;
@@ -275,6 +289,118 @@ export function findMinLevel(
   return calculateCP(stats, attack, defense, stamina, highest) === target ? highest : 0;
 }
 
+/**
+ * The CP multiplier stops growing past this level for battle-only form scaling: a 15/15/13 Minior's Meteor
+ * stopped at its level 55 CP of 1837 in Ultra League however far it was powered up (pvpoke/pvpoke#404).
+ */
+const BATTLE_FORM_MAX_LEVEL = 55;
+/** Cap level assigned to a form that is still under the CP cap at {@link BATTLE_FORM_MAX_LEVEL}. */
+const BATTLE_FORM_UNCAPPED_LEVEL = 80;
+
+function calculateUnflooredCP(stats: BaseStats, attack: number, defense: number, stamina: number, level: number): number {
+  const multiplier = calculateCpMultiplier(level);
+  return (multiplier * multiplier * (stats.attack + attack) * Math.sqrt((stats.defense + defense) * (stats.stamina + stamina))) / 10;
+}
+
+/**
+ * Highest half-level (from 1) whose CP before flooring fits the cap, or 80 if the form fits at level 55.
+ *
+ * Unfloored on purpose, as pvpoke/pvpoke#404 defines it. A Core showing exactly 1500 CP is over the cap
+ * here but not when it enters, so its Meteor lands above Meteor's own cap level. In-game readings in
+ * jgmcelwain/go-iv#48 show exactly that: 12/1/7 and 12/14/12 Cores at 1500 CP fought as 1502 and 1508
+ * CP Meteors. go-iv#50 floors instead and expects 1493 and 1499, but cites no reading for those.
+ */
+export function findBattleFormCapLevel(
+  stats: BaseStats,
+  attack: number,
+  defense: number,
+  stamina: number,
+  cap: number
+): number {
+  if (calculateUnflooredCP(stats, attack, defense, stamina, BATTLE_FORM_MAX_LEVEL) <= cap) {
+    return BATTLE_FORM_UNCAPPED_LEVEL;
+  }
+  let lowest = 1;
+  let highest = BATTLE_FORM_MAX_LEVEL;
+  for (
+    let mid = Math.ceil(lowest + highest) / 2;
+    lowest < highest;
+    mid = Math.ceil(lowest + highest) / 2
+  ) {
+    if (calculateUnflooredCP(stats, attack, defense, stamina, mid) <= cap) {
+      lowest = mid;
+    } else {
+      highest = mid - 0.5;
+    }
+  }
+  return lowest;
+}
+
+/**
+ * Battle-only form level fitted to player readings by u/eli5questions (pvpoke/pvpoke#404):
+ * 1 + floor(2 * (M - 1) * L / C) / 2, where M and C are the battle and stored form cap levels.
+ */
+export function calculateBattleFormLevel(
+  storedStats: BaseStats,
+  battleStats: BaseStats,
+  attack: number,
+  defense: number,
+  stamina: number,
+  storedLevel: number,
+  cap: number
+): number {
+  const battleCapLevel = findBattleFormCapLevel(battleStats, attack, defense, stamina, cap);
+  const storedCapLevel = findBattleFormCapLevel(storedStats, attack, defense, stamina, cap);
+  const halfLevels = Math.floor((2 * (battleCapLevel - 1) * storedLevel) / storedCapLevel);
+  return Math.min(1 + halfLevels / 2, BATTLE_FORM_MAX_LEVEL);
+}
+
+/**
+ * Battle-only form Attack and Defense at the scaled level; HP, level and CP stay the stored form's.
+ * HP: a 9/3/1 Minior's shell broke after 52 one-damage Tackles, half its Core HP of 104 (go-iv#48).
+ */
+export function calculateBattleFormStats(
+  storedStats: BaseStats,
+  battleStats: BaseStats,
+  attack: number,
+  defense: number,
+  stamina: number,
+  storedLevel: number,
+  cap: number
+): CalculatedStats {
+  const stored = calculateStats(storedStats, attack, defense, stamina, storedLevel);
+  const battleLv = calculateBattleFormLevel(storedStats, battleStats, attack, defense, stamina, storedLevel, cap);
+  const battle = calculateStats(battleStats, attack, defense, stamina, battleLv);
+  return {
+    atk: battle.atk,
+    def: battle.def,
+    sta: stored.sta,
+    lv: storedLevel,
+    cp: stored.cp,
+    battleLv,
+    battleCp: battle.cp
+  };
+}
+
+/** Best in-battle stats under the caps; battle-only forms max out their stored form. */
+export function calculateEntryPvPStat(
+  entry: StatsEntry,
+  attack: number,
+  defense: number,
+  stamina: number,
+  cap: number,
+  lvCap: number
+): CalculatedStats | null {
+  if (!entry.storedStats) {
+    return calculatePvPStat(entry, attack, defense, stamina, cap, lvCap);
+  }
+  const stored = calculatePvPStat(entry.storedStats, attack, defense, stamina, cap, lvCap);
+  if (stored === null) {
+    return null;
+  }
+  return calculateBattleFormStats(entry.storedStats, entry, attack, defense, stamina, stored.lv, cap);
+}
+
 export function diffFloat(value: number, precision = 2): string {
   return `${value > 0 ? "+" : ""}${value.toFixed(precision)}`;
 }
@@ -329,8 +455,17 @@ function formatIvKey(attack: number, defense: number, stamina: number): string {
   return `${attack}/${defense}/${stamina}`;
 }
 
-function formatJudgeRankCacheKey(stats: BaseStats, ivFloor: number, cpCap: number, lvCap: number): string {
-  return `${formatStatsKey(stats)}|${cpCap}|${lvCap}|${ivFloor}`;
+/** Megas share the plain table: scaling down never goes past the level a power-up could reach. */
+function formatRankTableKey(entry: StatsEntry): string {
+  return entry.storedStats ? `${formatStatsKey(entry.storedStats)}>${formatStatsKey(entry)}` : formatStatsKey(entry);
+}
+
+export function formatStatsEntry(entry: StatsEntry): string {
+  return entry.mega ? `M${formatStatsKey(entry)}` : formatRankTableKey(entry);
+}
+
+function formatJudgeRankCacheKey(stats: StatsEntry, ivFloor: number, cpCap: number, lvCap: number): string {
+  return `${formatRankTableKey(stats)}|${cpCap}|${lvCap}|${ivFloor}`;
 }
 
 function pruneJudgeRankCache(activeKeys?: ReadonlySet<string>): void {
@@ -342,12 +477,12 @@ function pruneJudgeRankCache(activeKeys?: ReadonlySet<string>): void {
   }
 }
 
-function buildJudgeRankTable(stats: BaseStats, ivFloor: number, cpCap: number, lvCap: number): JudgeRankTable {
+function buildJudgeRankTable(stats: StatsEntry, ivFloor: number, cpCap: number, lvCap: number): JudgeRankTable {
   const viableStats: RankedStat[] = [];
   for (let a = ivFloor; a <= 15; a += 1) {
     for (let d = ivFloor; d <= 15; d += 1) {
       for (let s = ivFloor; s <= 15; s += 1) {
-        const currentStat = calculatePvPStat(stats, a, d, s, cpCap, lvCap);
+        const currentStat = calculateEntryPvPStat(stats, a, d, s, cpCap, lvCap);
         if (currentStat === null) {
           continue;
         }
@@ -400,7 +535,7 @@ function buildJudgeRankTable(stats: BaseStats, ivFloor: number, cpCap: number, l
   };
 }
 
-function getJudgeRankTable(stats: BaseStats, ivFloor: number, cpCap: number, lvCap: number): JudgeRankTable {
+function getJudgeRankTable(stats: StatsEntry, ivFloor: number, cpCap: number, lvCap: number): JudgeRankTable {
   pruneJudgeRankCache();
   const key = formatJudgeRankCacheKey(stats, ivFloor, cpCap, lvCap);
   const existing = judgeRankCache.get(key);
@@ -419,9 +554,9 @@ function getJudgeRankTable(stats: BaseStats, ivFloor: number, cpCap: number, lvC
 
 function retainJudgeRankCache(input: JudgeInput): void {
   const activeKeys = new Set<string>();
-  const uniqueStats = new Map<string, BaseStats>();
+  const uniqueStats = new Map<string, StatsEntry>();
   for (const stats of input.statsList) {
-    uniqueStats.set(formatStatsKey(stats), stats);
+    uniqueStats.set(formatRankTableKey(stats), stats);
   }
   const uniqueCpCaps = Array.from(new Set(input.cpCaps));
   const uniqueLvCaps = Array.from(new Set(input.lvCaps));
@@ -449,7 +584,7 @@ export function getJudgeRankCacheBuildCountForTests(): number {
 }
 
 function parseRankedStats(
-  stats: BaseStats,
+  stats: StatsEntry,
   ivFloor: number,
   cpCap: number,
   lvCap: number
@@ -458,7 +593,7 @@ function parseRankedStats(
   for (let a = ivFloor; a <= 15; a += 1) {
     for (let d = ivFloor; d <= 15; d += 1) {
       for (let s = ivFloor; s <= 15; s += 1) {
-        const currentStat = calculatePvPStat(stats, a, d, s, cpCap, lvCap);
+        const currentStat = calculateEntryPvPStat(stats, a, d, s, cpCap, lvCap);
         if (currentStat === null) {
           continue;
         }
@@ -486,7 +621,7 @@ function parseRankedStats(
 }
 
 function analyzePvpStat(input: PvpStatInput): PvpStatAnalysis | null {
-  const mineBase = calculatePvPStat(
+  const mineBase = calculateEntryPvPStat(
     input.stats,
     input.ivAtk,
     input.ivDef,
@@ -609,8 +744,34 @@ function analyzePvpStat(input: PvpStatInput): PvpStatAnalysis | null {
   };
 }
 
+/** Megas scale down to the highest level under the CP cap, so only a binding level cap leaves them overleveled. */
+function isOverleveled(
+  stats: StatsEntry,
+  mine: CalculatedStats,
+  currentLevel: number,
+  cpCap: number,
+  ivAtk: number,
+  ivDef: number,
+  ivSta: number
+): boolean {
+  return mine.lv < currentLevel && !(stats.mega && calculateCP(stats, ivAtk, ivDef, ivSta, mine.lv + 0.5) > cpCap);
+}
+
+/** Every IV spread fits under the cap at the level cap, so it ranks the same as the uncapped league. */
+function fitsUnderCap(stats: StatsEntry, cpCap: number, lvCap: number): boolean {
+  if (calculateCP(stats.storedStats ?? stats, 15, 15, 15, lvCap) > cpCap) {
+    return false;
+  }
+  // Battle-only forms keep scaling with the cap until both forms fit at the top of the CPM table.
+  return (
+    !stats.storedStats ||
+    (findBattleFormCapLevel(stats.storedStats, 15, 15, 15, cpCap) === BATTLE_FORM_UNCAPPED_LEVEL &&
+      findBattleFormCapLevel(stats, 15, 15, 15, cpCap) === BATTLE_FORM_UNCAPPED_LEVEL)
+  );
+}
+
 function createJudgeEntry(
-  stats: BaseStats,
+  stats: StatsEntry,
   cpCap: number,
   lvCap: number,
   currentLevel: number,
@@ -619,8 +780,8 @@ function createJudgeEntry(
   ivDef: number,
   ivSta: number
 ): JudgeEntry | null {
-  const mineBase = calculatePvPStat(stats, ivAtk, ivDef, ivSta, cpCap, lvCap);
-  if (mineBase === null || mineBase.lv < currentLevel) {
+  const mineBase = calculateEntryPvPStat(stats, ivAtk, ivDef, ivSta, cpCap, lvCap);
+  if (mineBase === null || isOverleveled(stats, mineBase, currentLevel, cpCap, ivAtk, ivDef, ivSta)) {
     return null;
   }
   const mine: RankedStat = {
@@ -640,7 +801,7 @@ function createJudgeEntry(
     }
   }
   const myRank = table.rankByIv.get(formatIvKey(ivAtk, ivDef, ivSta)) ?? "?";
-  const lvCapDisplay = calculateCP(stats, 0, 0, 0, lvCap + 0.5) > cpCap ? "" : `/${lvCap}`;
+  const lvCapDisplay = calculateCP(stats.storedStats ?? stats, 0, 0, 0, lvCap + 0.5) > cpCap ? "" : `/${lvCap}`;
   return {
     stats,
     mine,
@@ -656,7 +817,9 @@ export function renderPvpStatHtml(input: PvpStatInput): string {
   if (analysis === null) {
     return "You are overleveled even at level 1";
   }
-  let result = `<div>Lv${analysis.mine.lv} CP${analysis.mine.cp} Rank+${analysis.myRank}/${analysis.maxRank}</div>`;
+  const battle =
+    analysis.mine.battleLv === undefined ? "" : ` (battle Lv${analysis.mine.battleLv} CP${analysis.mine.battleCp})`;
+  let result = `<div>Lv${analysis.mine.lv} CP${analysis.mine.cp}${battle} Rank+${analysis.myRank}/${analysis.maxRank}</div>`;
   result += `<div${calculateStyle("9DB7F5", "6890F0", "445E9C", analysis.minA, analysis.mine.atk, 100 / analysis.maxA, analysis.maxAds)}>Attack: ${analysis.minA.toFixed(2)}/${analysis.mine.atk.toFixed(2)}/${analysis.maxA.toFixed(2)}</div> ${analysis.betterAs}/${analysis.competitors} (${((analysis.betterAs / analysis.competitors) * 100).toFixed(2)}%) viable combination(s) have higher attack than you`;
   result += `<div${calculateStyle("A7DB8D", "78C850", "4E8234", analysis.minD, analysis.mine.def, 100 / analysis.maxD, analysis.maxAds)}>Defense: ${analysis.minD.toFixed(2)}/${analysis.mine.def.toFixed(2)}/${analysis.maxD.toFixed(2)}</div> ${analysis.betterDs}/${analysis.competitors} (${((analysis.betterDs / analysis.competitors) * 100).toFixed(2)}%) viable combination(s) have higher defense than you`;
   result += `<div${calculateStyle("FF5959", "FF0000", "A60000", analysis.minS, analysis.mine.sta, 100 / analysis.maxS, analysis.maxAds)}>HP: ${analysis.minS}/${analysis.mine.sta}/${analysis.maxS}</div> ${analysis.betterSs}/${analysis.competitors} (${((analysis.betterSs / analysis.competitors) * 100).toFixed(2)}%) viable combination(s) have higher HP than you`;
@@ -672,7 +835,8 @@ export function renderJudgeHtml(input: JudgeInput, pvpStatUrl: URL): string {
   const lvCapMax = Math.max(...input.lvCaps);
   let inferredLevel = "Unable to infer current level<br />";
   let currentLevel = lvCapMax + 1;
-  input.statsList.forEach((stats) => {
+  input.statsList.forEach((entry) => {
+    const stats = entry.storedStats ?? entry;
     const level = findMinLevel(stats, input.ivAtk, input.ivDef, input.ivSta, input.currentCp, lvCapMax);
     if (!level || level > currentLevel) {
       return;
@@ -685,14 +849,18 @@ export function renderJudgeHtml(input: JudgeInput, pvpStatUrl: URL): string {
   }
   let result = "";
   input.statsList.forEach((stats) => {
+    const statsLabel = formatStatsEntry(stats);
     input.cpCaps.forEach((cpCap) => {
       if (
         cpCap < input.cpCaps[input.cpCaps.length - 1] &&
-        calculateCP(stats, 15, 15, 15, input.lvCaps[input.lvCaps.length - 1]) <= cpCap
+        fitsUnderCap(stats, cpCap, input.lvCaps[input.lvCaps.length - 1])
       ) {
         return;
       }
-      if (calculateCP(stats, input.ivAtk, input.ivDef, input.ivSta, currentLevel) > cpCap) {
+      if (
+        !stats.mega &&
+        calculateCP(stats.storedStats ?? stats, input.ivAtk, input.ivDef, input.ivSta, currentLevel) > cpCap
+      ) {
         return;
       }
       input.lvCaps.some((lvCap) => {
@@ -710,7 +878,7 @@ export function renderJudgeHtml(input: JudgeInput, pvpStatUrl: URL): string {
           return false;
         }
         const url = new URL(pvpStatUrl.toString());
-        url.searchParams.set("stats", `${stats.attack}/${stats.defense}/${stats.stamina}`);
+        url.searchParams.set("stats", statsLabel);
         url.searchParams.set("cpcap", String(cpCap));
         if (input.ivFloor) {
           url.searchParams.set("ivfloor", String(input.ivFloor));
@@ -719,7 +887,13 @@ export function renderJudgeHtml(input: JudgeInput, pvpStatUrl: URL): string {
         url.searchParams.set("def", String(input.ivDef));
         url.searchParams.set("sta", String(input.ivSta));
         url.searchParams.set("lvcap", String(lvCap));
-        result += `<a href="${url.toString()}" target="_blank" rel="noreferrer">${stats.attack}/${stats.defense}/${stats.stamina} @ ${entry.mine.cp}/${cpCap}CP Lv${entry.mine.lv}${entry.lvCapDisplay} Rank+${entry.myRank}/${entry.maxRank}</a><br />`;
+        const scaling =
+          entry.mine.battleLv !== undefined
+            ? ` (battle Lv${entry.mine.battleLv} ${entry.mine.battleCp}CP)`
+            : stats.mega && currentLevel > entry.mine.lv
+              ? ` (scaled from Lv${currentLevel})`
+              : "";
+        result += `<a href="${url.toString()}" target="_blank" rel="noreferrer">${statsLabel} @ ${entry.mine.cp}/${cpCap}CP Lv${entry.mine.lv}${entry.lvCapDisplay}${scaling} Rank+${entry.myRank}/${entry.maxRank}</a><br />`;
         return !entry.lvCapDisplay;
       });
     });
@@ -736,6 +910,22 @@ export function parseStatsTriple(value: string): BaseStats {
   };
 }
 
-export function parseStatsList(value: string): BaseStats[] {
-  return value.split(",").map((entry) => parseStatsTriple(entry));
+/** Parses `a/d/s`, `Ma/d/s` (Mega/Primal) or `stored>battle` (battle-only form). */
+export function parseStatsEntry(value: string): StatsEntry {
+  const trimmed = value.trim();
+  if (/^m/i.test(trimmed)) {
+    return { ...parseStatsTriple(trimmed.slice(1)), mega: true };
+  }
+  const separator = trimmed.indexOf(">");
+  if (separator >= 0) {
+    return {
+      ...parseStatsTriple(trimmed.slice(separator + 1)),
+      storedStats: parseStatsTriple(trimmed.slice(0, separator))
+    };
+  }
+  return parseStatsTriple(value);
+}
+
+export function parseStatsList(value: string): StatsEntry[] {
+  return value.split(",").map((entry) => parseStatsEntry(entry));
 }

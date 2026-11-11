@@ -27,7 +27,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       </form>
 
       <form class="tool-form">
-        <label for="stats">Pokemon/Base Stats list:</label>
+        <label
+          for="stats"
+          class="hint"
+          title="Prefix M for a Mega/Primal, which scales down to fit each CP cap (M319/212/186). Write stored&gt;battle for a battle-only form, whose level scales from the stored form (218/131/155&gt;116/194/155 for Minior Core&gt;Meteor)."
+        >Pokemon/Base Stats list:</label>
         <input type="text" id="stats" list="statslist" class="wide-input full-row-input" />
 
         <label for="cpcap">CP caps:</label>

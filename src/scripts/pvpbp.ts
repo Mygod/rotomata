@@ -1,5 +1,5 @@
 import { loadPokemonCatalog, type PokedexEntry } from "../lib/pogo/pokedex";
-import { parseStatsTriple } from "../lib/pogo/parity";
+import { parseStatsEntry } from "../lib/pogo/parity";
 import { buildPvpbpResult } from "../lib/pogo/pvpbp";
 
 function populatePokedex(entries: PokedexEntry[]): void {
@@ -11,7 +11,7 @@ function populatePokedex(entries: PokedexEntry[]): void {
   for (const poke of entries) {
     const option = document.createElement("option");
     option.innerText = `#${poke.id}: ${poke.name}`;
-    option.value = `${poke.at}/${poke.df}/${poke.st}`;
+    option.value = poke.token ?? `${poke.at}/${poke.df}/${poke.st}`;
     pokelist.append(option);
   }
 }
@@ -56,7 +56,7 @@ function work(): void {
   }
   const result = buildPvpbpResult(
     {
-      stats: parseStatsTriple(statsInput.value),
+      stats: parseStatsEntry(statsInput.value),
       statsString: statsInput.value,
       cpCap: parseInt(cpCapInput.value, 10),
       lvCap: parseFloat(lvCapInput.value),
