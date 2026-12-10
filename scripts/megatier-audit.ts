@@ -18,6 +18,9 @@
  * strategy; Gym ranks every attacker without a teammate aura. A Mega qualifies
  * when its selected Charged Attack is super effective and covered by its own aura.
  *
+ * Global Challenge rewards temporarily raise some additional attacks' Game Master
+ * power. Those moves are restored to their permanent power before ranking.
+ *
  * Usage:
  *   npm run audit:megatier
  *   npm run audit:megatier -- --pokemon "Mega Gengar"
@@ -179,6 +182,12 @@ interface ProjectionResult {
   pokemon: string;
   move: string;
   applied: boolean;
+}
+
+interface PowerRestoration {
+  move: string;
+  gameMasterPower: number;
+  permanentPower: number;
 }
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -454,6 +463,30 @@ function displayMega(pokemon: string, form: string): string {
   throw new Error(`Not a temporary evolution: ${pokemon} ${form}`);
 }
 
+const PERMANENT_MOVE_POWER = [
+  // Chandelure Super Mega Raid Day Global Challenge, November 2–15, 2026.
+  { moveId: 564, name: "Ominous Wind+", power: 145 },
+  // Clefable Super Mega Raid Day Global Challenge, November 30–December 13, 2026.
+  { moveId: 506, name: "Moonblast+", power: 160 }
+];
+
+function restorePermanentMovePower(masterfile: Masterfile): PowerRestoration[] {
+  const restorations: PowerRestoration[] = [];
+  for (const entry of PERMANENT_MOVE_POWER) {
+    const move = masterfile.moves[String(entry.moveId)];
+    if (move?.name !== entry.name || move.power === undefined || move.power === entry.power) {
+      continue;
+    }
+    restorations.push({
+      move: entry.name,
+      gameMasterPower: move.power,
+      permanentPower: entry.power
+    });
+    move.power = entry.power;
+  }
+  return restorations;
+}
+
 function addProjectedMove(
   masterfile: Masterfile,
   pokemonId: number,
@@ -491,7 +524,8 @@ function applyAnnouncedProjections(masterfile: Masterfile): ProjectionResult[] {
     addProjectedMove(masterfile, 310, 10_004, 35, "Discharge+", 150),
     addProjectedMove(masterfile, 609, 10_005, 69, "Ominous Wind+", 145),
     addProjectedMove(masterfile, 302, 10_006, 265, "Night Shade+", 160),
-    addProjectedMove(masterfile, 36, 10_007, 87, "Moonblast+", 160)
+    addProjectedMove(masterfile, 36, 10_007, 87, "Moonblast+", 160),
+    addProjectedMove(masterfile, 362, 10_008, 39, "Ice Beam+", 170)
   ];
 }
 
@@ -1169,6 +1203,7 @@ function outputMarkdown(
   masterfile: Masterfile,
   options: CliOptions,
   projections: ProjectionResult[],
+  restorations: PowerRestoration[],
   bosses: BossProfile[],
   audit: Map<string, AuditMatchup[]>,
   tierAudit?: MechanicalTierAudit
@@ -1190,6 +1225,9 @@ function outputMarkdown(
   );
   console.log(
     `- Announced projections: ${projections.filter((entry) => entry.applied).map((entry) => `${entry.pokemon} ${entry.move}`).join(", ") || "none"}`
+  );
+  console.log(
+    `- Temporary power bonuses removed: ${restorations.map((entry) => `${entry.move} ${entry.gameMasterPower} -> ${entry.permanentPower}`).join(", ") || "none"}`
   );
   console.log(
     "- Active-Mega strategy: both Trainers use the candidate; each move receives 1.3x when covered by the other candidate's aura, otherwise 1.1x"
@@ -1503,6 +1541,7 @@ function outputJson(
   masterfile: Masterfile,
   options: CliOptions,
   projections: ProjectionResult[],
+  restorations: PowerRestoration[],
   bosses: BossProfile[],
   audit: Map<string, AuditMatchup[]>,
   tierAudit?: MechanicalTierAudit
@@ -1598,7 +1637,8 @@ function outputJson(
             Silvally: ALL_TYPES
           },
           sources: SOURCE_URLS,
-          projections
+          projections,
+          restorations
         },
         ...(tierAudit
           ? {
@@ -1636,6 +1676,7 @@ const options = parseArgs(process.argv.slice(2));
 const masterfile = applyMasterfilePatches(
   JSON.parse(fs.readFileSync(options.masterfilePath, "utf8")) as Masterfile
 );
+const restorations = restorePermanentMovePower(masterfile);
 const projections = options.projections ? applyAnnouncedProjections(masterfile) : [];
 const bosses = buildBossProfiles(masterfile);
 assertCompleteTypedForms(bosses);
@@ -1666,11 +1707,11 @@ if (options.listBosses) {
     ? buildMechanicalTiers(masterfile, audit, weatherAudits)
     : undefined;
   if (options.format === "json") {
-    outputJson(masterfile, options, projections, bosses, audit, tierAudit);
+    outputJson(masterfile, options, projections, restorations, bosses, audit, tierAudit);
   }
   if (options.format === "tsv") outputTsv(masterfile, options, audit, tierAudit);
   if (options.format === "summary") outputSummary(options, audit);
   if (options.format === "markdown") {
-    outputMarkdown(masterfile, options, projections, bosses, audit, tierAudit);
+    outputMarkdown(masterfile, options, projections, restorations, bosses, audit, tierAudit);
   }
 }

@@ -32,9 +32,8 @@ interface PlusMove {
 }
 
 const officialMegaUpdate = "https://pokemongo.com/news/more-mega-updates-2026";
-const officialMegaChandelure =
-  "https://pokemongo.com/en/news/chandelure-super-mega-raid-day-2026";
 const officialMegaClefable = "https://pokemongo.com/en/news/clefable-super-mega-raid-day-2026";
+const officialMegaGlalie = "https://pokemongo.com/en/news/winter-holiday-2026";
 const officialRaidPool = "https://pokemongo.com/news/road-of-legends-2026?hl=en";
 const officialMegaFinale = "https://pokemongo.com/gofest/megafinale";
 const officialHoopaRaid = "https://pokemongo.com/post/elite-raids-new-feature?hl=en";
@@ -45,9 +44,9 @@ const officialMegaBoost =
 const officialWeatherBoost =
   "https://niantic.helpshift.com/hc/en/6-pokemon-go/faq/53-what-are-weather-boosts/?f=weather-boosts&l=en";
 const gameMasterSource =
-  "https://raw.githubusercontent.com/alexelgt/game_masters/430416c35044879271598f11cd87ce7b99ffcacb/GAME_MASTER.json";
+  "https://raw.githubusercontent.com/alexelgt/game_masters/a25e2d4f16289418796e87d2c5d2dbf103d01ea7/GAME_MASTER.json";
 const masterfileSnapshot =
-  "https://raw.githubusercontent.com/WatWowMap/Masterfile-Generator/ae1b4362405f1f9706ad4d775d59ffaa242d590c/master-latest-rotomata.json";
+  "https://raw.githubusercontent.com/WatWowMap/Masterfile-Generator/cabbaa43db3c407ec73b4142ba21637360417889/master-latest-rotomata.json";
 const futureMoveNames =
   "https://github.com/sora10pls/holoholo-text/blob/78ab00161e5f440083bf3e70188c118a6ad59e1b/Remote/English/en-us_raw.json";
 const visualTierList =
@@ -55,21 +54,20 @@ const visualTierList =
 
 const plusMoves: PlusMove[] = [
   {
-    pokemon: "Mega Clefable",
-    move: "Moonblast+",
-    basePower: 160,
-    effectivePower: 208,
-    party2Gain: "+49.2%",
-    availability: "Announced for November 28",
+    pokemon: "Mega Glalie",
+    move: "Ice Beam+",
+    basePower: 170,
+    effectivePower: 221,
+    party2Gain: "+57.6%",
+    availability: "Announced for December 22",
     status: "Projected timing",
-    source: officialMegaClefable,
+    source: officialMegaGlalie,
   },
 ];
 
 const simpleEntries = (...names: string[]): TierEntry[] => names.map((name) => ({ name }));
 
 const unreleasedMegas = new Set([
-  "Mega Clefable",
   "Mega Meganium",
   "Mega Feraligatr",
   "Mega Chimecho",
@@ -126,11 +124,11 @@ const tiers: Tier[] = [
       {
         name: "Mega Starmie",
         rationale:
-          "Liquidation+ makes Starmie both outright and catch-aligned against Victini by 7.5% over the best background-supported non-Mega. It is also the outright leader across the modeled Fire and Ground pool by 10.4% to 52.2%, and the catch-aligned leader for Iron Boulder by 7.5%.",
+          "Liquidation+ makes Starmie both outright and catch-aligned against Victini by 7.5% over the best background-supported non-Mega. It is also the outright leader across the modeled Fire and Ground pool by 10.4% to 52.2%, except Landorus, where projected Ice Beam+ gives Mega Glalie the lead. It is the catch-aligned leader for Iron Boulder by 7.5%.",
         evidence: {
           outrightAligned: "Victini.",
           outright:
-            "Entei; Groudon and Primal Groudon; Arceus (Fire and Ground); Incarnate and Therian Landorus; Silvally (Fire and Ground); and Blacephalon.",
+            "Entei; Groudon and Primal Groudon; Arceus (Fire and Ground); Silvally (Fire and Ground); and Blacephalon.",
           candyAligned: "Iron Boulder.",
         },
       },
@@ -177,15 +175,6 @@ const tiers: Tier[] = [
           outrightAligned:
             "Arceus (Ghost); Hoopa; Silvally (Ghost); Lunala; Spectrier; and Shadow Rider Calyrex.",
           outright: "Tapu Lele; and Dawn Wings Necrozma.",
-        },
-      },
-      {
-        name: "Mega Baxcalibur",
-        rationale:
-          "Baxcalibur is both outright and catch-aligned on every modeled Dragon/Flying and Dragon/Ground profile. Dragon Breath plus Blizzard beats Black Kyurem supported by backline Mega Rayquaza by 4.5% against Rayquaza and Zygarde, including regular non-Mega Zygarde; it also wins outright against Sky Shaymin by 7.1%.",
-        evidence: {
-          outrightAligned: "Mega Rayquaza, Rayquaza, Mega Zygarde, and Zygarde.",
-          outright: "Sky Shaymin.",
         },
       },
     ],
@@ -255,6 +244,14 @@ const tiers: Tier[] = [
           candyAligned: "Ting-Lu.",
         },
       },
+      {
+        name: "Mega Baxcalibur",
+        rationale:
+          "Dragon Breath and Blizzard both receive 1.3×. Baxcalibur is the catch-aligned duo leader on every modeled Dragon/Flying and Dragon/Ground profile, beating Black Kyurem supported by backline Mega Rayquaza by 4.5% against Rayquaza and Zygarde, including regular non-Mega Zygarde. Projected Ice Beam+ makes Mega Glalie 10.8% faster on those profiles and gives it Sky Shaymin, so Baxcalibur loses its outright leads; no weather creates a combined result, and windy hands the catch-aligned leads to Mega Dragonite.",
+        evidence: {
+          candyAligned: "Mega Rayquaza, Rayquaza, Mega Zygarde, and Zygarde.",
+        },
+      },
     ],
   },
   {
@@ -308,11 +305,20 @@ const tiers: Tier[] = [
       },
       {
         name: "Mega Clefable",
+        rationale:
+          "Moonblast+ now has Game Master stats of 160 base power, 100 energy, and a 4-second duration, matching the previous projection. Pound and Moonblast+ take the outright duo lead against Guzzlord by 23.0% over Shadow Origin Palkia supported by Mega Rayquaza. Clefable's Flying/Fairy aura does not boost Guzzlord's Dragon/Dark catch types. Its lead over Mega Mewtwo X is only 1.03%, just outside the 1% tie rule, so the B− placement is fragile.",
+        evidence: {
+          outright: "Guzzlord.",
+        },
+      },
+      {
+        name: "Mega Glalie",
         projection: "Announced move",
         rationale:
-          "With Moonblast+ projected at 160 base power, 100 energy, and ordinary Moonblast's 4-second duration, Pound and Moonblast+ take the outright duo lead against Guzzlord by 23.0% over Shadow Origin Palkia supported by Mega Rayquaza. Clefable's Flying/Fairy aura does not boost Guzzlord's Dragon/Dark catch types. Its lead over Mega Mewtwo X is only 1.03%, so the B− placement is sensitive to the unconfirmed timing.",
+          "With Ice Beam+ projected at its announced 170 base power, 100 energy, and ordinary Ice Beam's 3.5-second duration, Powder Snow and Ice Beam+ take the outright duo lead on seven Flying and Dragon profiles. They beat Black Kyurem supported by Mega Rayquaza by 15.9% against Rayquaza and Zygarde, and Black Kyurem supported by Primal Kyogre by 25.8% against Sky Shaymin and Landorus. Glalie's Ice aura covers none of those catch types, and no weather creates a catch-aligned result, so it lands in B−. Snow adds outright wins against Zapdos and both Thundurus formes.",
         evidence: {
-          outright: "Guzzlord (projected Moonblast+ timing).",
+          outright:
+            "Mega Rayquaza and Rayquaza; Sky Shaymin; Incarnate and Therian Landorus; and Mega Zygarde and Zygarde (projected Ice Beam+ timing).",
         },
       },
     ],
@@ -453,10 +459,14 @@ const tiers: Tier[] = [
       "No A–C− result, no higher-tier strict aura superset, and an exact coverage duplicate already ranks C− or higher.",
     entries: [
       ...simpleEntries(
-        "Mega Venusaur",
-        "Mega Slowbro",
-        "Mega Gyarados"
+        "Mega Venusaur"
       ),
+      {
+        name: "Mega Slowbro",
+        rationale:
+          "Chilling Water+ arrived December 1 with Game Master stats of 160 Raid power, 100 energy, and a 3.5-second duration. Against Fire/Ground, Water Gun and Chilling Water+ raise its Party-of-2 DPS 73.3% over Water Gun and Surf, but it has no qualifying boss lead in baseline or weather. Its Water/Psychic aura duplicates A-tier Mega Starmie, leaving it in E.",
+      },
+      ...simpleEntries("Mega Gyarados"),
       {
         name: "Mega Sableye",
         rationale:
@@ -498,8 +508,7 @@ const tiers: Tier[] = [
       ...simpleEntries(
         "Mega Camerupt",
         "Mega Banette",
-        "Mega Absol",
-        "Mega Glalie"
+        "Mega Absol"
       ),
       {
         name: "Mega Salamence",
@@ -548,7 +557,7 @@ if (tierEntries.length !== 95 || new Set(tierEntries.map((entry) => entry.name))
 >
   <article class="tool-page mega-tier-page">
     <header class="tool-page-header">
-      <p class="tool-kicker">Current ranking · Mega Level 4 · updated November 6, 2026</p>
+      <p class="tool-kicker">Current ranking · Mega Level 4 · updated December 10, 2026</p>
       <h1>Mega Tier List</h1>
       <p>
         A mechanical Mega and Primal ranking after the Super Max “+” attack update. Party-of-2 raid
@@ -700,10 +709,11 @@ if (tierEntries.length !== 95 || new Set(tierEntries.map((entry) => entry.name))
         >, the <a href={officialMegaFinale} target="_blank" rel="noreferrer">Mega Finale</a>, and the
         <a href={officialHoopaRaid} target="_blank" rel="noreferrer">Hoopa Unbound Elite Raid</a>.
         Every other Game Master target is visibly treated as a foreseeable assumption. This
-        November 6 audit uses the <a href={masterfileSnapshot} target="_blank" rel="noreferrer"
-          >October 16 masterfile snapshot</a
-        > with Night Shade+ at its now-confirmed stats and the announced Moonblast+ projection.
-        Chandelure uses its permanent 145 base power; temporary event bonuses are excluded. Within
+        December 10 audit uses the <a href={masterfileSnapshot} target="_blank" rel="noreferrer"
+          >December 8 masterfile snapshot</a
+        > with Moonblast+ and Chilling Water+ at their confirmed stats and the announced Ice Beam+
+        projection. Moonblast+ uses its permanent 160 base power; temporary event bonuses are
+        excluded. Within
         each tier, entries are ordered by National Pokedex number rather than strength. Run <code
           >npm run audit:megatier -- --masterfile /path/to/master-latest-rotomata.json</code
           > to regenerate the target pool, background comparisons, full-pool type leaders,
@@ -722,7 +732,7 @@ if (tierEntries.length !== 95 || new Set(tierEntries.map((entry) => entry.name))
         <span>1 timing projection</span>
       </div>
       <p>
-        Party-of-2 gain uses Guzzlord's Dragon/Dark typing. It compares the same level-52 Mega
+        Party-of-2 gain uses Rayquaza's Flying/Dragon typing. It compares the same level-52 Mega
         with and without the additional move,
         before a teammate aura is applied, choosing its best moveset on each side. The percentage
         is a combat input, not a tier score.
@@ -735,7 +745,7 @@ if (tierEntries.length !== 95 || new Set(tierEntries.map((entry) => entry.name))
               <th>Additional attack</th>
               <th>Base power</th>
               <th>Level 4 power</th>
-              <th>Party 2 gain vs. Dragon/Dark</th>
+              <th>Party 2 gain vs. Flying/Dragon</th>
             </tr>
           </thead>
           <tbody>
@@ -759,20 +769,23 @@ if (tierEntries.length !== 95 || new Set(tierEntries.map((entry) => entry.name))
       </div>
       <p class="projection-note">
         <strong>Announced projection:</strong> <a
-          href={officialMegaClefable}
+          href={officialMegaGlalie}
           target="_blank"
-          rel="noreferrer">Moonblast+ is announced for November 28</a
-        > with 160 Raid power. Its energy, duration, and attachment are absent from the Game
-        Master checked November 6. The Clefable calculation assumes 100 energy and ordinary
-        Moonblast's 4-second duration; the power comes from the official announcement.
+          rel="noreferrer">Ice Beam+ is announced for December 22</a
+        > with 170 Raid power. Its energy, duration, and attachment are absent from the <a
+          href={gameMasterSource}
+          target="_blank"
+          rel="noreferrer">December 8 Game Master</a
+        >. The Glalie calculation assumes 100 energy and ordinary Ice Beam's 3.5-second duration;
+        the power comes from the official announcement.
       </p>
       <p class="projection-note">
-        <strong>Temporary Chandelure bonuses:</strong> Its <a
-          href={officialMegaChandelure}
+        <strong>Temporary Clefable bonuses:</strong> Its <a
+          href={officialMegaClefable}
           target="_blank"
           rel="noreferrer">Global Challenge</a
-        > boosts Ominous Wind+ power and Super Max CP from November 2 to 15. The November 3
-        Game Master has 174 base power, 20% above its permanent 145. This ranking excludes
+        > boosts Moonblast+ power and Super Max CP from November 30 to December 13. The December 8
+        Game Master has 192 base power, 20% above its permanent 160. This ranking excludes
         those temporary bonuses.
       </p>
     </section>
